@@ -208,6 +208,7 @@ section.alt { background: var(--card); border-top: 1px solid var(--border); bord
 .signup .status { margin: 12px 0 0; font-weight: 700; }
 .signup .status.ok { color: var(--on-green); }
 .signup .status.error { color: var(--form-error); }
+.signup .status.error a { color: var(--form-error); }
 .signup [hidden] { display: none; }
 
 /* Footer */
