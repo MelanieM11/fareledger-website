@@ -64,7 +64,11 @@ nav.links a:hover { color: var(--green); }
 nav.links a:not(.btn) { padding: 4px 0; border-bottom: 2px solid transparent; transition: color .2s, border-color .2s; }
 nav.links a.active { color: var(--green); border-bottom-color: var(--gold); }
 nav.links a.btn, nav.links a.btn:hover { color: var(--on-green); }
-@media (max-width: 820px) { nav.links a:not(.btn) { display: none; } }
+nav.links a.btn-ghost, nav.links a.btn-ghost:hover { color: var(--green); padding: 7px 14px; }
+nav.links a.btn-ghost:hover { background: var(--green-tint); }
+@media (max-width: 820px) { nav.links a:not(.btn) { display: none; } nav.links { gap: 10px; } }
+header.site .logo { flex-shrink: 0; }
+@media (max-width: 420px) { header.site .logo img { height: 30px; } nav.links .btn-small { padding-inline: 12px; } }
 
 /* Buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 24px; border-radius: 14px; font-weight: 700; text-decoration: none; font-size: 1rem; border: 0; cursor: pointer; transition: background-color .15s, transform .1s; }

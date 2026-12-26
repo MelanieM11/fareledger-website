@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="description" content="FareLedger’s private business dashboard." />
+  <title>FareLedger business dashboard</title>
+  <link rel="icon" href="../images/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+  <noscript><p class="noscript">The dashboard needs JavaScript switched on.</p></noscript>
+
+  <!-- Signed out -->
+  <main id="signin" class="signin" hidden>
+    <div class="signin-box">
+      <img src="../images/apple-touch-icon.png" alt="FareLedger" width="44" height="44" class="signin-logo" />
+      <h1>Business dashboard</h1>
+      <p class="muted">Private. For people FareLedger has given access to.</p>
+      <form id="signin-form" novalidate>
+        <label class="field">
+          <span>Email</span>
+          <input type="email" name="email" autocomplete="email" inputmode="email" required />
+        </label>
+        <label class="field" id="password-field" hidden>
+          <span>Password</span>
+          <input type="password" name="password" autocomplete="current-password" />
+        </label>
+        <p class="form-error" id="signin-error" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-block" id="signin-go">Email me a sign-in link</button>
+        <button type="button" class="btn btn-quiet" id="signin-mode">Use a password instead</button>
+      </form>
+      <div class="sent" id="signin-sent" hidden>
+        <p>If <strong id="sent-to"></strong> has access, a sign-in link is on its way. Check your inbox: the link works once, for 15 minutes.</p>
+        <button type="button" class="btn btn-quiet" id="sent-back">Use a different email</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Signed in, but not allowed -->
+  <main id="denied" class="signin" hidden>
+    <div class="signin-box">
+      <h1>Not available</h1>
+      <p class="muted">This account can’t open the business dashboard. Log out and sign in with the email that was given access.</p>
+      <button type="button" class="btn btn-block" data-signout>Log out</button>
+    </div>
+  </main>
+
+  <!-- The dashboard -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="container topbar-row">
+        <a class="brand" href="./" aria-label="Business dashboard, overview">
+          <img src="../images/apple-touch-icon.png" alt="" width="28" height="28" />
+          <span>FareLedger <span class="brand-sub">business</span></span>
+        </a>
+        <nav class="tabs" aria-label="Dashboard sections">
+          <a href="?tab=overview" data-tab="overview">Overview</a>
+          <a href="?tab=drivers" data-tab="drivers">Drivers</a>
+          <a href="?tab=usage" data-tab="usage">Usage and costs</a>
+          <a href="?tab=money" data-tab="money">Books</a>
+          <a href="?tab=exports" data-tab="exports">Exports</a>
+          <a href="?tab=access" data-tab="access" hidden>Access</a>
+        </nav>
+        <div class="who">
+          <span class="role" id="role"></span>
+          <button type="button" class="btn btn-quiet" data-signout>Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="toolbar">
+        <h1 id="title">Overview</h1>
+        <form class="period" id="period" aria-label="Period">
+          <label class="visually-hidden" for="period-pick">Period</label>
+          <select id="period-pick" name="p"></select>
+          <span class="custom" id="custom" hidden>
+            <label class="visually-hidden" for="from">From</label>
+            <input type="date" id="from" name="from" />
+            <span class="muted">to</span>
+            <label class="visually-hidden" for="to">To</label>
+            <input type="date" id="to" name="to" />
+            <button type="submit" class="btn">Show</button>
+          </span>
+        </form>
+      </div>
+      <p class="period-line muted" id="period-line"></p>
+
+      <main id="view" aria-live="polite"></main>
+
+      <footer class="foot muted">
+        <p>Figures are FareLedger’s own records. Drivers appear only as totals. Tax figures are estimates to check with your accountant.</p>
+      </footer>
+    </div>
+  </div>
+
+  <dialog id="entry-dialog" aria-labelledby="entry-title">
+    <form id="entry-form" method="dialog" novalidate>
+      <h2 id="entry-title">Add to the books</h2>
+      <fieldset class="seg">
+        <legend class="visually-hidden">Income or expense</legend>
+        <label><input type="radio" name="kind" value="expense" checked /> Expense</label>
+        <label><input type="radio" name="kind" value="income" /> Income</label>
+      </fieldset>
+      <div class="grid2">
+        <label class="field"><span>Date</span><input type="date" name="entry_date" required /></label>
+        <label class="field"><span>Category</span><select name="category" required></select></label>
+      </div>
+      <label class="field"><span>Paid to or received from</span><input type="text" name="party" maxlength="120" autocomplete="off" placeholder="Supabase" /></label>
+      <label class="field"><span>What it was</span><input type="text" name="description" maxlength="300" autocomplete="off" placeholder="Pro plan, December" /></label>
+      <div class="grid3">
+        <label class="field"><span>Amount, A$ incl. GST</span><input type="text" name="amount" inputmode="decimal" required autocomplete="off" /></label>
+        <label class="field"><span>GST in it, A$</span><input type="text" name="gst" inputmode="decimal" autocomplete="off" placeholder="0.00" /></label>
+        <label class="field"><span>Business use, %</span><input type="text" name="business_pct" inputmode="numeric" value="100" autocomplete="off" /></label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>Charged in</span><select name="currency"><option>AUD</option><option>USD</option><option>EUR</option><option>GBP</option><option>NZD</option></select></label>
+        <label class="field"><span>Amount in that currency</span><input type="text" name="original" inputmode="decimal" autocomplete="off" placeholder="Only if not AUD" /></label>
+      </div>
+      <label class="field"><span>Receipt or invoice</span><input type="file" name="receipt" accept="image/*,application/pdf" /></label>
+      <label class="field"><span>Note</span><input type="text" name="note" maxlength="500" autocomplete="off" /></label>
+      <p class="hint muted" id="gst-hint">GST is one eleventh of a GST-inclusive Australian price. Overseas bills usually have none.</p>
+      <p class="form-error" id="entry-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" value="cancel" id="entry-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="entry-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="supabase.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
