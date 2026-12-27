@@ -5,8 +5,22 @@
 
 const SUPABASE_URL = "https://jkdreduqszllmagrswdl.supabase.co";
 const SUPABASE_KEY = "sb_publishable_M1DPjwohNeQGyjwRU5OT9w_nhY3u0IL"; // public by design; filled in by website/build.py
+// How this visit started: "invite" when someone opens the button in their invite email. Read before the
+// client tidies the address bar. Invite and sign-in emails put the session in the address (#access_token),
+// which only the implicit flow reads; with "pkce" an invite link was ignored.
+// Display preferences, applied before anything draws. Kept on this device and in the account.
+function applyLook(theme, text) {
+  const root = document.documentElement;
+  if (theme === "light" || theme === "dark") root.dataset.theme = theme; else delete root.dataset.theme;
+  if (text === "large") root.dataset.text = "large"; else delete root.dataset.text;
+  localStorage.setItem("fareledger-admin-look", JSON.stringify({ theme: theme || "auto", text: text || "standard" }));
+}
+const savedLook = JSON.parse(localStorage.getItem("fareledger-admin-look") || "{}");
+applyLook(savedLook.theme, savedLook.text);
+
+const arrivedBy = new URLSearchParams(location.hash.slice(1)).get("type");
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, detectSessionInUrl: true, flowType: "pkce", storageKey: "fareledger-admin" },
+  auth: { persistSession: true, detectSessionInUrl: true, flowType: "implicit", storageKey: "fareledger-admin" },
 });
 
 const CATEGORIES = {
@@ -79,11 +93,11 @@ function periods(today = new Date()) {
 }
 
 // ---------- state lives in the URL ----------
-const TABS = { overview: "Overview", drivers: "Drivers", usage: "Usage and costs", money: "Books", exports: "Exports", access: "Access" };
+const TABS = { overview: "Overview", drivers: "Drivers", usage: "Usage and costs", money: "Books", exports: "Exports", help: "Help", access: "Access", account: "Account" };
 function readUrl() {
   const q = new URLSearchParams(location.search);
   let tab = TABS[q.get("tab")] ? q.get("tab") : "overview";
-  if (tab === "access" && role !== "owner") tab = "overview";
+  if ((tab === "access" || tab === "help") && role !== "owner") tab = "overview";
   const p = q.get("p") || "fy";
   const list = periods();
   let period = list.find((x) => x.id === p) || list[0];
@@ -92,7 +106,7 @@ function readUrl() {
     const from = q.get("from"), to = q.get("to");
     period = ok.test(from || "") && ok.test(to || "") && from <= to ? { ...period, from: parseIso(from), to: parseIso(to) } : list[0];
   }
-  return { tab, period, search: q.get("q") || "", kind: q.get("kind") || "" };
+  return { tab, period, search: q.get("q") || "", kind: q.get("kind") || "", message: q.get("m") || "" };
 }
 function go(changes, replace = false) {
   const q = new URLSearchParams(location.search);
@@ -103,6 +117,7 @@ function go(changes, replace = false) {
 
 // ---------- data, cached per period ----------
 let role = null;
+let me = null; // the signed-in user
 const cache = new Map();
 async function load(kind, from, to) {
   const key = `${kind}:${from}:${to}`;
@@ -444,13 +459,13 @@ function statusText(p) {
   return "No invite sent yet";
 }
 function accessView(people) {
-  const me = ($("#role").dataset.email || "").toLowerCase();
+  const mine = (me?.email || "").toLowerCase();
   const rows = people.map((p) => `
     <tr>
-      <td>${esc(p.email)}${p.email === me ? `<span class="sub">You</span>` : ""}</td>
+      <td>${esc(p.email)}${p.email === mine ? `<span class="sub">You</span>` : ""}</td>
       <td>${esc(ROLE_NAMES[p.role] || p.role)}</td>
       <td>${esc(statusText(p))}</td>
-      <td class="actions">${p.status !== "active" ? `<button type="button" class="btn btn-quiet" data-resend="${esc(p.email)}">${p.status === "invited" ? "Send again" : "Send invite"}</button>` : ""}${p.email !== me ? `<button type="button" class="btn btn-quiet btn-danger" data-remove="${esc(p.email)}">Remove</button>` : ""}</td>
+      <td class="actions">${p.status !== "active" ? `<button type="button" class="btn btn-quiet" data-resend="${esc(p.email)}">${p.status === "invited" ? "Send again" : "Send invite"}</button>` : ""}${p.email !== mine ? `<button type="button" class="btn btn-quiet btn-danger" data-remove="${esc(p.email)}">Remove</button>` : ""}</td>
     </tr>`).join("");
   return `
   <section class="section panel">
@@ -507,6 +522,204 @@ document.addEventListener("submit", async (e) => {
   await sendInvite(email, btn);
 });
 
+
+
+// ---------- help requests (full access only) ----------
+// Driver details are shown only from a message that driver sent, as the Privacy Policy promises.
+// Opening one is recorded in the database (admin_card_views) and listed on the card.
+const KIND_LABEL = { question: "Question", problem: "Problem", idea: "Idea" };
+const whenAt = (t) => new Date(t).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" });
+async function renderHelp(id, messageId) {
+  const { data, error } = messageId ? await db.rpc("admin_help_open", { p_message_id: messageId }) : await db.rpc("admin_help_list");
+  if (id !== renderId) return;
+  $("#view").innerHTML = error ? errorBox("Help", error) : messageId ? helpCard(data) : helpList(data || []);
+}
+function helpList(rows) {
+  const waiting = rows.filter((r) => r.waiting).length;
+  const rated = rows.filter((r) => r.rating), helped = rated.filter((r) => r.rating === "helpful").length;
+  if (!rows.length) return `<section class="section panel"><h2>No messages yet</h2><p class="section-note">When a driver sends a question, problem or idea from Help in the app, it shows here and you can reply.</p></section>`;
+  return `
+  <section class="section">
+    <div class="section-head"><h2>${waiting ? `${n(waiting)} waiting for a reply` : "All answered"}</h2><span class="section-note">${rated.length ? `Feedback so far: ${n(helped)} of ${n(rated.length)} said it helped.` : "Your reply shows in Help in the driver's app."}</span></div>
+    <table class="help-list people"><thead><tr><th>Sent</th><th>Type</th><th>From</th><th>Message</th><th>Status</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr>
+      <td data-label="Sent">${esc(whenAt(r.created_at))}</td>
+      <td data-label="Type"><span class="kind">${KIND_LABEL[r.kind] || esc(r.kind)}</span></td>
+      <td data-label="From">${esc(r.first_name || "A driver")}</td>
+      <td data-label="Message"><a href="?tab=help&m=${esc(r.id)}" data-message="${esc(r.id)}"><span class="help-text">${esc(r.message)}</span>${r.has_screenshot ? ` <span class="muted">(screenshot)</span>` : ""}</a></td>
+      <td data-label="Status">${r.waiting ? (r.replies ? "<strong>They wrote back</strong>" : "<strong>Waiting</strong>") : "Answered"}${r.rating ? `<span class="sub">${r.rating === "helpful" ? "Helped" : "Didn't help"}</span>` : ""}</td></tr>`).join("")}
+    </tbody></table>
+  </section>`;
+}
+function helpCard(d) {
+  const m = d.message, p = d.driver, info = m.app_info || {}, r = p.records || {};
+  const name = [p.first_name, p.last_name].filter(Boolean).join(" ") || "Name not given";
+  const apps = Array.isArray(p.platforms) && p.platforms.length ? p.platforms.join(" and ") : "Not given";
+  const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  return `
+  <a class="back-link" href="?tab=help" data-tab="help">Back to all messages</a>
+  <div class="help-card">
+    <div>
+      <section class="section panel">
+        <div class="section-head"><h2>${KIND_LABEL[m.kind] || "Message"} from ${esc(p.first_name || "a driver")}</h2><span class="section-note">${esc(whenAt(m.created_at))}</span></div>
+        <p class="help-message">${esc(m.message)}</p>
+        ${m.screenshot_path ? `<p><button type="button" class="btn" data-shot="${esc(m.screenshot_path)}">Open the screenshot</button></p>` : ""}
+        <p class="section-note">Sent from FareLedger ${esc(info.version || "(version not known)")} on ${esc(info.platform === "ios" ? "iPhone" : info.platform === "android" ? "Android" : info.platform === "web" ? "the web" : info.platform || "an unknown device")}${info.os ? ` ${esc(info.os)}` : ""}.</p>
+      </section>
+      ${d.conversation.length ? `<section class="section panel"><h2>Conversation</h2>
+        <ol class="convo">${d.conversation.map((c) => `<li class="${c.from_driver ? "from-driver" : "from-us"}"><span class="convo-who">${c.from_driver ? esc(p.first_name || "The driver") : "FareLedger"}, ${esc(whenAt(c.created_at))}</span><p class="help-message">${esc(c.body)}</p></li>`).join("")}</ol>
+      </section>` : ""}
+      ${m.rating ? `<section class="section panel"><h2>Their feedback</h2><p>${m.rating === "helpful" ? "It helped." : "It didn't help."}${m.rating_comment ? ` They said: “${esc(m.rating_comment)}”` : ""}</p><p class="section-note">${esc(whenAt(m.rated_at))}</p></section>` : ""}
+      <section class="section panel">
+        <h2>Reply</h2>
+        <form id="reply-form" class="stack-form" data-id="${esc(m.id)}" novalidate>
+          <label class="field"><span>Your reply</span><textarea name="reply" maxlength="5000" required></textarea></label>
+          <p class="form-error" id="reply-error" role="alert"></p>
+          <div><button type="submit" class="btn btn-primary" id="reply-save">Send reply</button></div>
+        </form>
+        <p class="privacy-note">The driver gets an email from support@fareledger.com.au saying there’s a reply, and reads it in Help in the app, where they can write back. Keep to general information, not tax advice.</p>
+      </section>
+      ${d.thread.length ? `<section class="section panel"><h2>Their other messages</h2><table><tbody>${d.thread.map((t) => `<tr><td>${esc(whenAt(t.created_at))}</td><td><a href="?tab=help&m=${esc(t.id)}" data-message="${esc(t.id)}">${esc(t.message)}</a></td><td>${t.replied_at ? "Answered" : "Waiting"}</td></tr>`).join("")}</tbody></table></section>` : ""}
+    </div>
+    <div>
+      <section class="section panel">
+        <h2>${esc(name)}</h2>
+        <table class="details"><tbody>
+          ${row("Email", `<a href="mailto:${esc(p.email || "")}">${esc(p.email || "")}</a>`)}
+          ${row("State", esc(p.state || "Not given"))}
+          ${row("Drives for", esc(apps))}
+          ${row("Signs in with", esc({ email: "Email and password", google: "Google", apple: "Apple" }[p.sign_in] || p.sign_in))}
+          ${row("Joined", esc(new Date(p.joined).toLocaleDateString("en-AU", { dateStyle: "medium" })))}
+          ${row("Last sign-in", p.last_sign_in_at ? esc(whenAt(p.last_sign_in_at)) : "Never")}
+          ${row("Plan", esc(p.plan ? p.plan.replace(/_/g, " ") : "Subscriptions start with 1.0.0"))}
+          ${row("Terms agreed", esc(p.terms_version || "Not yet"))}
+          ${row("Records", `${n(r.statements)} statements, ${n(r.expenses)} expenses, ${n(r.trips)} trips, ${n(r.odometer)} odometer readings`)}
+        </tbody></table>
+      </section>
+      <section class="section panel">
+        <h2>Who opened this card</h2>
+        <p class="privacy-note">Each time is recorded, as drivers' details may only be looked at to answer their message.</p>
+        <table><tbody>${d.views.map((v) => `<tr><td>${esc(v.who)}</td><td>${esc(whenAt(v.at))}</td></tr>`).join("")}</tbody></table>
+      </section>
+    </div>
+  </div>`;
+}
+async function sendReply(f) {
+  const err = $("#reply-error"), btn = $("#reply-save"), text = f.reply.value.trim();
+  err.textContent = "";
+  if (!text) { err.textContent = "Type a reply first."; f.reply.focus(); return; }
+  btn.setAttribute("aria-busy", "true"); btn.disabled = true;
+  const { error } = await db.rpc("admin_help_reply", { p_message_id: f.dataset.id, p_reply: text });
+  btn.removeAttribute("aria-busy"); btn.disabled = false;
+  if (error) { err.textContent = error.message; return; }
+  toast("Reply sent. The driver gets an email and reads it in Help."); render();
+}
+
+// ---------- account (everyone with access) ----------
+const PASSWORD_RULES = "At least 10 characters, with a capital letter, a small letter and a number.";
+const passwordOk = (pw) => pw.length >= 10 && /[a-z]/.test(pw) && /[A-Z]/.test(pw) && /\d/.test(pw);
+let waitingForCode = false;
+function accountView() {
+  const welcome = new URLSearchParams(location.search).get("welcome");
+  const look = JSON.parse(localStorage.getItem("fareledger-admin-look") || "{}");
+  const radio = (name, value, label, current) => `<label><input type="radio" name="${name}" value="${value}"${value === current ? " checked" : ""} /> ${label}</label>`;
+  return `
+  ${welcome ? `<div class="notice" role="status"><p><strong>Welcome to the dashboard.</strong> Set a password below if you'd like to log in without an email link. You can skip it: the email link always works.</p></div>` : ""}
+  <section class="section panel">
+    <h2>Your details</h2>
+    <table class="details"><tbody>
+      <tr><td>Email</td><td>${esc(me.email)}</td></tr>
+      <tr><td>Access</td><td>${role === "owner" ? "Full access: the figures, the books and who has access" : "View only: the figures and the books"}</td></tr>
+      <tr><td>Last sign-in</td><td>${me.last_sign_in_at ? esc(new Date(me.last_sign_in_at).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" })) : "Now"}</td></tr>
+    </tbody></table>
+  </section>
+  <section class="section panel">
+    <div class="section-head"><h2>Password</h2><span class="section-note">Optional. Without one, log in with an email link.</span></div>
+    <form id="password-form" class="stack-form" novalidate>
+      <input type="text" name="username" value="${esc(me.email)}" autocomplete="username" hidden />
+      <label class="field"><span>New password</span><input type="password" name="password" autocomplete="new-password" required aria-describedby="pw-rules" /></label>
+      <label class="field"><span>Type it again</span><input type="password" name="again" autocomplete="new-password" required /></label>
+      <p class="hint muted" id="pw-rules">${PASSWORD_RULES}</p>
+      <label class="field" id="code-field" hidden><span>Code from your email</span><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" /></label>
+      <p class="form-error" id="password-error" role="alert"></p>
+      <div><button type="submit" class="btn btn-primary" id="password-save">Save password</button></div>
+    </form>
+  </section>
+  <section class="section panel">
+    <div class="section-head"><h2>Preferences</h2><span class="section-note">Changes show straight away and follow you to other computers.</span></div>
+    <form id="prefs-form" class="stack-form" novalidate>
+      <fieldset class="seg seg-wrap"><legend class="field-legend">Appearance</legend>
+        ${radio("theme", "auto", "Match my device", look.theme || "auto")}${radio("theme", "light", "Light", look.theme)}${radio("theme", "dark", "Dark", look.theme)}
+      </fieldset>
+      <fieldset class="seg seg-wrap"><legend class="field-legend">Text size</legend>
+        ${radio("text", "standard", "Standard", look.text || "standard")}${radio("text", "large", "Larger", look.text)}
+      </fieldset>
+      ${role === "owner" ? `<fieldset class="check-field"><legend class="field-legend">Emails</legend>
+        <label class="check"><input type="checkbox" name="notify_help"${me.user_metadata?.admin_notify_help === false ? "" : " checked"} /> Email me when a driver sends a help message</label>
+      </fieldset>
+      <p class="privacy-note">Sent to ${esc(me.email)}. It says what kind of message arrived and links to it here, without the driver's name or words.</p>` : ""}
+    </form>
+  </section>
+  <section class="section panel">
+    <h2>Signed-in devices</h2>
+    <p class="section-note">Lost a phone or used a shared computer? This logs you out everywhere, including here.</p>
+    <div><button type="button" class="btn btn-danger" id="signout-all">Log out on every device</button></div>
+  </section>`;
+}
+async function savePassword(f) {
+  const err = $("#password-error"), btn = $("#password-save"), pw = f.password.value;
+  err.textContent = ""; err.classList.remove("is-note");
+  if (!passwordOk(pw)) { err.textContent = PASSWORD_RULES; f.password.setAttribute("aria-invalid", "true"); f.password.focus(); return; }
+  f.password.removeAttribute("aria-invalid");
+  if (pw !== f.again.value) { err.textContent = "The two passwords don't match."; f.again.setAttribute("aria-invalid", "true"); f.again.focus(); return; }
+  f.again.removeAttribute("aria-invalid");
+  if (waitingForCode && !f.code.value.trim()) { err.textContent = "Add the code from your email."; f.code.focus(); return; }
+  btn.setAttribute("aria-busy", "true"); btn.disabled = true;
+  try {
+    const { error } = await db.auth.updateUser(waitingForCode ? { password: pw, nonce: f.code.value.trim() } : { password: pw });
+    if (error && (error.code === "reauthentication_needed" || /reauthenticat/i.test(error.message))) {
+      // For safety, changing a password after a day signed in needs a code sent to the email.
+      const again = await db.auth.reauthenticate();
+      if (again.error) throw again.error;
+      waitingForCode = true; $("#code-field").hidden = false; f.code.focus();
+      err.classList.add("is-note");
+      err.textContent = "To keep your account safe, we emailed you a code. Type it above, then save again.";
+      return;
+    }
+    if (error) {
+      if (error.code === "same_password") throw new Error("That's already your password.");
+      if (error.code === "reauthentication_not_valid") throw new Error("That code isn't right, or it has run out. Check the newest email.");
+      throw error;
+    }
+    waitingForCode = false; f.reset(); $("#code-field").hidden = true;
+    toast("Password saved. Next time you can log in with it.");
+  } catch (e) {
+    err.classList.remove("is-note"); err.textContent = e.message || String(e);
+  } finally {
+    btn.removeAttribute("aria-busy"); btn.disabled = false;
+  }
+}
+// Preferences save as soon as one is chosen: shown at once, then stored in the account.
+async function savePrefs(f) {
+  const theme = f.theme.value, text = f.text.value;
+  applyLook(theme, text);
+  const prefs = { admin_theme: theme, admin_text: text };
+  if (f.notify_help) prefs.admin_notify_help = f.notify_help.checked;
+  const { data, error } = await db.auth.updateUser({ data: prefs });
+  if (error) { toast(`Shown here, but not saved to your account: ${error.message}`); return; }
+  me = data.user; toast("Saved");
+}
+document.addEventListener("change", (e) => { if (e.target.form?.id === "prefs-form") savePrefs(e.target.form); });
+document.addEventListener("submit", (e) => {
+  if (e.target.id === "reply-form") { e.preventDefault(); sendReply(e.target); }
+  if (e.target.id === "password-form") { e.preventDefault(); savePassword(e.target); }
+});
+document.addEventListener("click", async (e) => {
+  if (e.target.id !== "signout-all") return;
+  if (!confirm("Log out on every device, including this one?")) return;
+  await db.auth.signOut({ scope: "global" }); location.replace("./");
+});
+
 // ---------- render ----------
 let renderId = 0;
 async function render() {
@@ -521,9 +734,11 @@ async function render() {
   document.title = `${TABS[state.tab]}: FareLedger business dashboard`;
   const pick = $("#period-pick");
   pick.innerHTML = periods().map((p) => `<option value="${p.id}"${p.id === state.period.id ? " selected" : ""}>${esc(p.name)}</option>`).join("");
-  $("#period").hidden = state.tab === "access";
-  $("#period-line").hidden = state.tab === "access";
-  $("#custom").hidden = state.period.id !== "custom" || state.tab === "access";
+  const noPeriod = state.tab === "access" || state.tab === "account" || state.tab === "help";
+  $("#period").hidden = noPeriod;
+  $("#period-line").hidden = noPeriod;
+  $("#custom").hidden = state.period.id !== "custom" || noPeriod;
+  if (state.tab === "account") $("#account-link").setAttribute("aria-current", "page"); else $("#account-link").removeAttribute("aria-current");
   if (state.period.id === "custom") { $("#from").value = from; $("#to").value = to; }
   $("#period-line").textContent = `${dateLabel(from)} to ${dateLabel(to)}`;
 
@@ -531,6 +746,8 @@ async function render() {
   view.innerHTML = state.tab === "exports" ? exportsView(state) : loadingView();
   if (state.tab === "exports") return;
   if (state.tab === "access") { renderAccess(id); return; }
+  if (state.tab === "help") { renderHelp(id, state.message); return; }
+  if (state.tab === "account") { view.innerHTML = accountView(); return; }
   try {
     let html;
     if (state.tab === "money") {
@@ -559,9 +776,15 @@ $("#period").addEventListener("submit", (e) => {
   go({ p: "custom", from, to });
 });
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("a[data-tab], [data-retry], [data-export], [data-edit], [data-receipt], [data-add], #add-entry, [data-signout], [data-resend], [data-remove]");
+  const t = e.target.closest("a[data-message], [data-shot], a[data-tab], [data-retry], [data-export], [data-edit], [data-receipt], [data-add], #add-entry, [data-signout], [data-resend], [data-remove]");
   if (!t) return;
-  if (t.matches("a[data-tab]")) { e.preventDefault(); go({ tab: t.dataset.tab, q: "", kind: "" }); }
+  if (t.matches("a[data-message]")) { e.preventDefault(); go({ m: t.dataset.message }); return; }
+  if (t.matches("[data-shot]")) {
+    const { data, error } = await db.storage.from("evidence").createSignedUrl(t.dataset.shot, 300);
+    if (error) toast(`Couldn't open it: ${error.message}`); else window.open(data.signedUrl, "_blank", "noopener");
+    return;
+  }
+  if (t.matches("a[data-tab]")) { e.preventDefault(); go({ tab: t.dataset.tab, q: "", kind: "", welcome: "", m: "" }); }
   else if (t.matches("[data-retry]")) { cache.clear(); render(); }
   else if (t.matches("[data-resend]")) sendInvite(t.dataset.resend, t);
   else if (t.matches("[data-remove]")) removeAccess(t.dataset.remove, t);
@@ -641,9 +864,15 @@ async function start() {
   const { data, error } = await db.rpc("owner_role");
   role = error ? null : data;
   if (!role) { $("#denied").hidden = false; return; }
-  $("#role").textContent = role === "owner" ? session.user.email : `${session.user.email} (view only)`;
-  $("#role").dataset.email = session.user.email;
+  me = session.user;
+  if (me.user_metadata?.admin_theme || me.user_metadata?.admin_text) applyLook(me.user_metadata.admin_theme, me.user_metadata.admin_text);
+  if (location.hash.includes("access_token")) history.replaceState(null, "", location.pathname + location.search);
+  if (arrivedBy === "invite" && !sessionStorage.getItem("welcomed")) {
+    sessionStorage.setItem("welcomed", "1");
+    history.replaceState(null, "", "?tab=account&welcome=1");
+  }
   document.querySelector('.tabs a[data-tab="access"]').hidden = role !== "owner";
+  document.querySelector('.tabs a[data-tab="help"]').hidden = role !== "owner";
   $("#app").hidden = false;
   render();
 }

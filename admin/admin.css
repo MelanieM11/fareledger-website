@@ -31,7 +31,7 @@ body { font-size: var(--text-md); }
 .btn-block { width: 100%; min-height: 44px; font-size: var(--text-md); }
 
 .field { display: grid; gap: var(--space-2xs); font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); min-width: 0; }
-input:not([type="radio"]):not([type="file"]), select {
+input:not([type="radio"]):not([type="checkbox"]):not([type="file"]), select {
   min-height: 36px; padding: 0 var(--space-sm); border-radius: var(--radius-control);
   border: var(--rule-hair) solid var(--color-rule); background: var(--color-paper-2); color: var(--color-ink);
   font-weight: 400; font-size: var(--text-md); width: 100%; min-width: 0;
@@ -40,6 +40,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--color-focus
 input[aria-invalid="true"] { outline: 2px solid var(--color-error); outline-offset: -1px; }
 input:disabled, select:disabled { opacity: 0.55; cursor: not-allowed; }
 input[type="file"] { font-size: var(--text-sm); font-weight: 400; }
+.form-error.is-note { color: var(--color-ink-2); }
 .form-error { color: var(--color-error); font-size: var(--text-sm); min-height: 1lh; margin: 0; }
 .hint { font-size: var(--text-sm); }
 
@@ -71,7 +72,8 @@ input[type="file"] { font-size: var(--text-sm); font-weight: 400; }
 .tabs a[aria-current="page"] { color: var(--color-accent); background: var(--color-accent-tint); }
 .tabs a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; transition: none; }
 .who { display: flex; align-items: center; gap: var(--space-xs); white-space: nowrap; }
-.role { font-size: var(--text-sm); color: var(--color-muted); }
+#account-link { text-decoration: none; }
+#account-link[aria-current="page"] { color: var(--color-accent); background: var(--color-accent-tint); }
 
 /* Toolbar */
 .toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding-top: var(--space-xl); }
@@ -160,6 +162,41 @@ td .sub { display: block; color: var(--color-muted); font-size: var(--text-xs); 
   .people td.actions { text-align: left; }
 }
 
+/* Help */
+.help-list a { color: inherit; text-decoration: none; display: block; }
+.help-list a:hover .help-text { color: var(--color-accent-2); }
+.help-list a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-control); }
+.help-text { color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; }
+.help-card { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-lg); align-items: start; }
+@media (max-width: 860px) { .help-card { grid-template-columns: minmax(0, 1fr); } }
+.help-card > div { display: grid; gap: var(--space-lg); }
+.help-card .section { margin: 0; }
+.help-message { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 var(--space-md); }
+.back-link { display: inline-block; margin-bottom: var(--space-md); color: var(--color-accent); }
+.privacy-note { font-size: var(--text-sm); color: var(--color-muted); }
+textarea { width: 100%; min-height: 8rem; font: inherit; color: var(--color-ink); background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: var(--radius-control); padding: var(--space-xs) var(--space-sm); resize: vertical; }
+textarea:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+
+.convo { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-sm); }
+.convo li { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-control); }
+.convo .from-us { background: var(--color-accent-tint); margin-left: var(--space-xl); }
+.convo .from-driver { border: var(--rule-hair) solid var(--color-rule); margin-right: var(--space-xl); }
+.convo-who { display: block; font-size: var(--text-sm); color: var(--color-muted); margin-bottom: var(--space-2xs); }
+.convo .help-message { margin: 0; }
+
+/* Account */
+.stack-form { display: grid; gap: var(--space-sm); max-width: 26rem; }
+.notice { padding: var(--space-md) var(--space-lg); border-radius: var(--radius-card); background: var(--color-accent-tint); }
+.details td:first-child { color: var(--color-muted); width: 10rem; }
+
+.seg-wrap { flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); }
+.field-legend { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); padding: 0; margin-bottom: var(--space-2xs); width: 100%; }
+
+.check-field { border: 0; padding: 0; margin: 0; }
+.check { display: flex; align-items: center; gap: var(--space-xs); font-weight: 600; cursor: pointer; }
+.check input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--color-accent); flex: none; }
+.check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
 /* Exports */
 .exports { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-columns); }
 .export { display: grid; gap: var(--space-xs); align-content: start; justify-items: start; }
@@ -183,10 +220,11 @@ dialog h2 { font-family: var(--font-body); font-size: var(--text-lg); font-weigh
 
 .foot { padding-block: var(--space-lg) var(--space-xl); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); }
 
+/* Tabs get their own row under the logo, so every tab fits beside the email, Account and Log out. */
+.topbar-row { flex-wrap: wrap; gap: var(--space-xs) var(--space-md); padding-block: var(--space-xs); }
+.tabs { order: 3; flex-basis: 100%; }
+.brand { flex: 1; }
 @media (max-width: 60rem) {
-  .topbar-row { flex-wrap: wrap; gap: var(--space-xs) var(--space-md); padding-block: var(--space-xs); }
-  .tabs { order: 3; flex-basis: 100%; }
-  .brand { flex: 1; }
   .cols, .cols-3, .exports { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 40rem) {

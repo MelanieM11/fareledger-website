@@ -64,10 +64,11 @@
           <a href="?tab=usage" data-tab="usage">Usage and costs</a>
           <a href="?tab=money" data-tab="money">Books</a>
           <a href="?tab=exports" data-tab="exports">Exports</a>
+          <a href="?tab=help" data-tab="help" hidden>Help</a>
           <a href="?tab=access" data-tab="access" hidden>Access</a>
         </nav>
         <div class="who">
-          <span class="role" id="role"></span>
+          <a class="btn btn-quiet" id="account-link" href="?tab=account" data-tab="account">Account</a>
           <button type="button" class="btn btn-quiet" data-signout>Log out</button>
         </div>
       </div>
@@ -94,7 +95,7 @@
       <main id="view" aria-live="polite"></main>
 
       <footer class="foot muted">
-        <p>Figures are FareLedger’s own records. Drivers appear only as totals. Tax figures are estimates to check with your accountant.</p>
+        <p>Figures are FareLedger’s own records. Drivers appear only as totals, except in Help, to answer their own messages. Tax figures are estimates to check with your accountant.</p>
       </footer>
     </div>
   </div>

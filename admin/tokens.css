@@ -19,3 +19,32 @@
   --radius-card: 12px; --radius-control: 8px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: none;
   --tracking-display: -0.02em;
 }
+
+/* Dark appearance (Account → Preferences). "Match my device" follows the system setting; "Light" and
+   "Dark" set data-theme on <html>. Same green family: the light green from the brand reads on dark. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #121413; --color-paper-2: #1b1e1c; --color-paper-3: #262a27;
+  --color-ink: #ecebe6; --color-ink-2: #d4d3cd; --color-muted: #a4a59f;
+  --color-rule: #2f3431;
+  --color-accent: #7fc8b6; --color-accent-2: #a6dccf; --color-accent-tint: #1c3933; --color-accent-ink: #0b2a25; --color-focus: #7fc8b6;
+  --color-gold: #f0b64b;
+  --color-error: #f2a39c; --color-error-tint: #3a1f1c; --color-success: #7fc8b6;
+  --color-bar-2: #4f8a80; --color-bar-3: #2f5c55;
+  --color-scrim: rgba(0, 0, 0, 0.6);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --color-paper: #121413; --color-paper-2: #1b1e1c; --color-paper-3: #262a27;
+    --color-ink: #ecebe6; --color-ink-2: #d4d3cd; --color-muted: #a4a59f;
+    --color-rule: #2f3431;
+    --color-accent: #7fc8b6; --color-accent-2: #a6dccf; --color-accent-tint: #1c3933; --color-accent-ink: #0b2a25; --color-focus: #7fc8b6;
+    --color-gold: #f0b64b;
+    --color-error: #f2a39c; --color-error-tint: #3a1f1c; --color-success: #7fc8b6;
+    --color-bar-2: #4f8a80; --color-bar-3: #2f5c55;
+    --color-scrim: rgba(0, 0, 0, 0.6);
+  }
+}
+/* Larger text (Account → Preferences): every size is in rem, so this scales the whole page. */
+:root[data-text="large"] { font-size: 112.5%; }
